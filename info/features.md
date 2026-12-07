@@ -48,7 +48,7 @@ This measures keyword coverage, not hiring likelihood. The match banner is exclu
 
 ## Document editing and PDF export
 
-Saved documents open at document.html?id=... in a separate page. Click inside the document to edit, then select **Save** to persist the HTML. Edits are not automatically saved. **Print / Save as PDF** opens the browser print dialog; select a PDF destination there. Contact links display readable URLs.
+Saved documents open at document.html?id=... in a separate page. Click inside the document to edit, then select **Save** to persist the HTML. Edits are not automatically saved. **Print / Save as PDF** opens the browser print dialog; select a PDF destination there. Contact links display readable URLs. When printing, a long job entry continues onto the next page instead of moving there whole; page breaks fall between bullets, and a job's title row stays with its first bullet.
 
 Only HTML is edited: the original structured content remains unchanged, including the data used as context for a later cover letter. Regenerating overwrites the saved document, including manual HTML edits.
 

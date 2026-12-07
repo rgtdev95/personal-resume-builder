@@ -35,7 +35,7 @@ Desktop workspace spacing, the posting editor, and the insights chart adapt to v
 - The active section is remembered in browser session storage for page refreshes; unsaved drafts remain in memory and do not survive refresh.
 - Schema changes must update both the fresh schema and idempotent migrations for existing databases.
 - Generated documents store structured data plus an editable HTML snapshot. Manual HTML edits do not update structured content or recalculate keyword scores.
-- PDF export is the browser print dialog. There is no server PDF generator.
+- PDF export is the browser print dialog. There is no server PDF generator. Print CSS lets a job entry break across pages (keeping title rows with what follows and individual bullets whole); do not reintroduce break-inside: avoid on a whole .entry, because uncapped bullet lists then push entire sections to the next page.
 - Never test AI calls or data mutations against live personal data without an explicit request.
 
 ## Known limitations

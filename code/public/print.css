@@ -17,7 +17,19 @@
     max-width: none;
     outline: none; /* strip any focus ring the contenteditable region can pick up */
   }
-  .entry {
+  /* A whole job entry may run longer than the space left on a page (the
+     generator has no bullet cap), so entries are allowed to continue onto
+     the next page. Forbidding that pushed the entire entry, and its section
+     heading, to the next page and left page 1 mostly blank. Only the small
+     pieces that read badly when split are kept together: a title/company
+     row stays with what follows it, and an individual bullet or skill line
+     isn't cut in half. */
+  .entry-row {
+    break-inside: avoid;
+    break-after: avoid;
+  }
+  .entry li,
+  .skill-group {
     break-inside: avoid;
   }
   h1,
