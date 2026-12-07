@@ -37,6 +37,15 @@ function renderMatchBanner(doc, data) {
   renderTags('missing-keywords', data.missing_keywords);
 }
 
+// Employer names the server couldn't find in the selected work history (see
+// preserveCompanyNames). Like the match banner, a note for the candidate only.
+function renderCompanyNotice(doc, data) {
+  const notice = document.getElementById('company-notice');
+  const names = doc.doc_type === 'resume' && Array.isArray(data.unverified_companies) ? data.unverified_companies : [];
+  notice.hidden = names.length === 0;
+  document.getElementById('company-notice-names').textContent = names.map((n) => `“${n}”`).join(', ');
+}
+
 async function load() {
   const id = getDocId();
   if (!id) {
@@ -48,6 +57,7 @@ async function load() {
   document.title = `${doc.doc_type === 'resume' ? 'Resume' : 'Cover Letter'} — ${data.company || ''}`.trim();
   document.getElementById('doc-content').innerHTML = doc.html_snapshot;
   renderMatchBanner(doc, data);
+  renderCompanyNotice(doc, data);
 }
 
 async function save() {

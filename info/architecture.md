@@ -24,7 +24,7 @@ The server loads code/.env when present and binds to 127.0.0.1, on PORT or 3000.
 | code/funnel.js | Canonical statuses and pure funnel derivation |
 | code/ai-client.js | Endpoint call, timeout, JSON parsing and retry |
 | code/routes/ | Profile, sources, applications, documents routers |
-| code/test/ | Schema/migration, funnel, and keyword-coverage tests |
+| code/test/ | Schema/migration, funnel, keyword-coverage, and company-name tests |
 | code/client/src/App.tsx | Workspace navigation and section coordination |
 | code/client/src/components/ | Five section components, chart, shared UI controls |
 | code/client/src/lib/ | API helper, shared types, utilities |
@@ -58,7 +58,7 @@ The default file is code/data/resume-builder.db. openDb initializes the schema, 
 
 The application FK uses ON DELETE CASCADE. UNIQUE(application_id, doc_type) makes regeneration an upsert. Saved structured JSON includes profile fields, education, and generated content, so later profile edits do not change an existing document.
 
-Resume structured JSON also includes match_score, matched_keywords, and missing_keywords. These are not database columns and are omitted from printable HTML. List queries join document IDs and derive the score from the saved resume JSON. Single-application GET currently returns only the application row, without document IDs.
+Resume structured JSON also includes match_score, matched_keywords, missing_keywords, and unverified_companies. These are not database columns and are omitted from printable HTML. List queries join document IDs and derive the score from the saved resume JSON. Single-application GET currently returns only the application row, without document IDs.
 
 ## API reference
 
@@ -95,6 +95,8 @@ Resume generation makes two server-side AI calls: extract required keywords, req
 ai-client.js reads OPENAI_API_KEY, optional OPENAI_MODEL, and optional OPENAI_BASE_URL from the environment. Current code defaults are gpt-6-luna and https://api.openai.com/v1. Each call has a 120-second timeout and requests JSON output. Parsing accepts raw JSON, fenced JSON, or a braced object; malformed content triggers one retry with a stricter instruction.
 
 keywordCoverage checks required terms against structured resume text with case-insensitive whole-term matching and plural endings. It returns a rounded percentage, or null for no keywords. The score is a literal coverage measure, not a hiring prediction.
+
+preserveCompanyNames runs on the resume's experience array before scoring and rendering. It searches the selected work-history text (entry titles included) for each company name, ignoring case, spacing, punctuation, and apostrophes, and substitutes the source's exact text. It extends a match with a following Title/UPPER-case legal suffix (Inc., Corp., Ltd., LLC, Pte. Ltd., and similar), retries without a suffix the model added, and prefers the longest form found. Names not found stay as generated and are listed in unverified_companies, which the viewer shows in a no-print notice.
 
 The server merges contact information/education locally and renders escaped content through fixed HTML templates. Skills are grouped and comma-separated. Contact links show readable URL text. Prompts request source-supported facts and thorough bullets; output is still subject to model error and has no fixed page-length cap.
 

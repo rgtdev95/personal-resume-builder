@@ -38,6 +38,8 @@ Generating a resume creates or updates its application and saves a document auto
 
 The server extracts required keywords, then asks the writer to tailor content using only the supplied work history. Prompt rules request all roles in the selected entries, substantive bullets without a fixed count, categorized plain-text skills, and no invented claims. These are instructions to the model, not guarantees: review every generated document before using it.
 
+Employer names are kept as you wrote them in Work history. After generation, the server looks up each resume company name in the selected entries and restores your exact spelling, capitalization, punctuation, and legal suffix (for example "Inc." or "Corp."). If a name can't be found there, it is left as the model wrote it and the document viewer shows a "Check employer names" notice above the document (not printed). Name changes in existing documents take effect only after regeneration. Cover letters are asked to use the same names but are not checked.
+
 New applications created in the resume editor start with cover-letter usage marked No. Edit the application in Applications to record whether a cover letter was used; generating one does not change this flag automatically.
 
 ## Keyword match

@@ -128,6 +128,24 @@ body {
   font-style: italic;
 }
 
+.company-notice {
+  max-width: 900px;
+  margin: 12px auto 0;
+  padding: 12px 20px;
+  border: 1px solid #fde68a;
+  border-radius: 12px;
+  background: #fffbeb;
+  color: #92400e;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* Classes above set display (e.g. the match banner's flex), which would
+   otherwise override the hidden attribute the viewer script toggles. */
+[hidden] {
+  display: none !important;
+}
+
 .document-page {
   max-width: 900px;
   margin: 24px auto;

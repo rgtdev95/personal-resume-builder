@@ -49,6 +49,7 @@ Desktop workspace spacing, the posting editor, and the insights chart adapt to v
 - Generation creates an application before the document call completes. A failed generation can leave a tracker entry; clearing a draft does not delete saved entries or documents.
 - The keyword score measures literal coverage of extracted must-have terms; it is not a hiring prediction or a general ATS score. No score is available when no keywords are extracted.
 - Resume length is not capped; source detail controls the requested bullet depth. AI output still needs review.
+- Resume employer names are snapped to the work-history spelling in code, but only when the model's name can be located in the source text. A model that truncates a name to a shorter phrase that also appears in the source (other than a dropped legal suffix) still passes, and cover-letter prose is not checked. Job titles and dates are not checked.
 
 ## Repository privacy
 

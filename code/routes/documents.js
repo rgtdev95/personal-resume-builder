@@ -77,6 +77,72 @@ function keywordCoverage(text, keywords) {
   return { match_score: Math.round((matched_keywords.length / keywords.length) * 100), matched_keywords, missing_keywords };
 }
 
+// Employer names are the candidate's own facts. The prompt says to copy them
+// verbatim, but models still "tidy" them (re-casing, dropping or rewording
+// "Inc."/"Corp."), so each generated company name is checked against the
+// selected work-history text in code and replaced with the source's exact
+// spelling. Matching ignores case, spacing, punctuation, and apostrophes.
+// A legal suffix the model dropped is restored from the source; one it added
+// or reworded is replaced by the source's. Names that can't be found are
+// kept as written but reported, so the viewer can flag them for review.
+const ABBREVIATED_SUFFIXES = ['Inc', 'Corp', 'Ltd', 'Co', 'Pty', 'Pte', 'Sdn', 'Bhd'];
+const FULL_SUFFIXES = ['Incorporated', 'Corporation', 'Company', 'Limited', 'LLC', 'LLP', 'PLC', 'GmbH'];
+const titleAndUpper = (words) => [...new Set(words.flatMap((w) => [w, w.toUpperCase()]))].join('|');
+const SUFFIX_SEPARATOR = '(?:,[ \\t]*|[ \\t]+)';
+// Case-sensitive (Title or UPPER case only) so ordinary prose after a name,
+// like "Acme limited the scope", isn't swallowed as a suffix. "Co" needs its
+// period so "co-led" can't match.
+const SOURCE_SUFFIX_TAIL = new RegExp(
+  `^(?:${SUFFIX_SEPARATOR}(?:(?:${titleAndUpper(ABBREVIATED_SUFFIXES.filter((w) => w !== 'Co'))})\\.?|C[oO]\\.|(?:${titleAndUpper(FULL_SUFFIXES)}))(?![\\p{L}\\p{N}]))+`,
+  'u'
+);
+const ENDS_WITH_ABBREVIATION = new RegExp(`(?<![\\p{L}\\p{N}])(?:${ABBREVIATED_SUFFIXES.join('|')})$`, 'iu');
+const GENERATED_SUFFIX_TAIL = new RegExp(
+  `(?:${SUFFIX_SEPARATOR}(?:${[...ABBREVIATED_SUFFIXES, ...FULL_SUFFIXES].join('|')})\\.?)+$`,
+  'iu'
+);
+
+function findCompanyInSource(name, source) {
+  const tokens = name.replace(/['’]/g, '').match(/[\p{L}\p{N}]+/gu);
+  if (!tokens) return null;
+  // An apostrophe may sit between any two characters ("McDonald's" vs
+  // "McDonalds"); words may be separated by a little punctuation or space,
+  // but not by a line break.
+  const pattern = tokens.map((t) => Array.from(t).join("['’]?")).join('[^\\p{L}\\p{N}\\r\\n]{0,4}');
+  const re = new RegExp(`(?<![\\p{L}\\p{N}])${pattern}(?![\\p{L}\\p{N}])`, 'giu');
+  let best = null;
+  for (const m of source.matchAll(re)) {
+    let end = m.index + m[0].length;
+    const tail = SOURCE_SUFFIX_TAIL.exec(source.slice(end));
+    if (tail) end += tail[0].length;
+    if (source[end] === '.' && ENDS_WITH_ABBREVIATION.test(source.slice(m.index, end))) end += 1;
+    const candidate = source.slice(m.index, end);
+    // Prefer the fullest form the candidate wrote (e.g. the "..., Inc."
+    // heading over a bare mention in prose), then the model's own spelling.
+    if (!best || candidate.length > best.length || (candidate.length === best.length && candidate === name)) best = candidate;
+  }
+  return best;
+}
+
+function preserveCompanyNames(experience, sourceText) {
+  if (!Array.isArray(experience)) return { experience, unverified_companies: [] };
+  const unverified = new Set();
+  const corrected = experience.map((entry) => {
+    const company = typeof entry?.company === 'string' ? entry.company.trim() : '';
+    if (!company) return entry;
+    const withoutSuffix = company.replace(GENERATED_SUFFIX_TAIL, '').trim();
+    const exact =
+      findCompanyInSource(company, sourceText) ??
+      (withoutSuffix && withoutSuffix !== company ? findCompanyInSource(withoutSuffix, sourceText) : null);
+    if (exact === null) {
+      unverified.add(company);
+      return entry;
+    }
+    return { ...entry, company: exact };
+  });
+  return { experience: corrected, unverified_companies: [...unverified] };
+}
+
 function resumeText(doc) {
   return [
     doc.summary,
@@ -98,6 +164,15 @@ Tailoring means adjusting which bullets you pick and how you word them
 deciding which employers to leave out entirely. If the candidate held
 multiple titles at the same employer (a promotion history), include each
 title as its own entry, in the order given.
+
+Employer names are fixed facts from the candidate's records, not text to
+tailor or polish. Copy each "company" value exactly as the work history
+writes it: same spelling, capitalization, punctuation, abbreviations, and
+legal suffixes such as Inc., Corp., or Ltd. Don't shorten, expand,
+translate, correct, or rebrand it, and don't substitute a parent company,
+client, account, or the employer from the job posting. The guidance below
+about adopting the job description's terminology never applies to
+employer names.
 
 Bullet-writing rules (standard resume conventions):
 - Start each bullet with a strong past/present-tense action verb (e.g.
@@ -204,7 +279,7 @@ restating its bullets):
 ${JSON.stringify({ summary: resume.summary, experience: resume.experience, skills: resume.skills })}
 `
     : '';
-  return `You are writing a cover letter for one specific job application. Use ONLY information present in the candidate's raw work history below — never invent experience, employers, dates, or achievements. Likewise never invent facts about the company (mission, values, products, funding, "recent news") that aren't in the job posting — write around what you actually know.
+  return `You are writing a cover letter for one specific job application. Use ONLY information present in the candidate's raw work history below — never invent experience, employers, dates, or achievements. Likewise never invent facts about the company (mission, values, products, funding, "recent news") that aren't in the job posting — write around what you actually know. When naming one of the candidate's past employers, write the name exactly as the work history does; don't shorten, re-case, or rebrand it.
 
 Strategy:
 1. Opening hook: open with substance — a relevant achievement, a genuine
@@ -401,6 +476,7 @@ async function generateDocument(db, body, docType) {
       nice_to_haves: listOf(raw.nice_to_haves),
     };
     aiContent = await askForJson(buildResumePrompt(application, sourcesText, targets));
+    Object.assign(aiContent, preserveCompanyNames(aiContent.experience, sourcesText));
   } else {
     const resumeRow = db
       .prepare(`SELECT structured_json FROM generated_documents WHERE application_id = ? AND doc_type = 'resume'`)
@@ -499,3 +575,4 @@ module.exports = function documentsRouter(db) {
 };
 
 module.exports.keywordCoverage = keywordCoverage;
+module.exports.preserveCompanyNames = preserveCompanyNames;
